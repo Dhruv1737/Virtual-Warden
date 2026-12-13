@@ -10,6 +10,7 @@
     "db:up": "docker compose up -d",
     "db:migrate": "prisma migrate dev",
     "db:seed": "node --env-file=.env prisma/seed.js",
+    "create-admin": "node --env-file=.env scripts/create-admin.js",
     "jobs:escalate": "node --env-file=.env scripts/escalate.js",
     "jobs:notify": "node --env-file=.env scripts/send-notifications.js",
     "jobs:digest": "node --env-file=.env scripts/digest.js",
