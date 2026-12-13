@@ -1,0 +1,38 @@
+{
+  "name": "virtual-warden",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "db:up": "docker compose up -d",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "node --env-file=.env prisma/seed.js",
+    "jobs:escalate": "node --env-file=.env scripts/escalate.js",
+    "jobs:notify": "node --env-file=.env scripts/send-notifications.js",
+    "jobs:digest": "node --env-file=.env scripts/digest.js",
+    "simulate": "node --env-file=.env scripts/simulate.js",
+    "test": "vitest run",
+    "lint": "eslint ."
+  },
+  "prisma": {
+    "seed": "node --env-file=.env prisma/seed.js"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3",
+    "bcryptjs": "3.0.3",
+    "next": "16.5.1",
+    "nodemailer": "10.2.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "eslint": "9.39.1",
+    "eslint-config-next": "16.5.1",
+    "prisma": "6.19.3",
+    "vitest": "5.1.2"
+  }
+}

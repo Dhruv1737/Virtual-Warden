@@ -1,0 +1,339 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  STAFF
+  WARDEN
+  CHIEF_WARDEN
+  ADMIN
+}
+
+enum Severity {
+  CRITICAL
+  HIGH
+  NORMAL
+  LOW
+}
+
+enum ClockMode {
+  CALENDAR
+  WORKING_HOURS
+}
+
+enum ComplaintStatus {
+  OPEN
+  ACKNOWLEDGED
+  IN_PROGRESS
+  WAITING_ON_STUDENT
+  RESOLVED
+  REOPENED
+  CLOSED
+}
+
+enum CloseReason {
+  CONFIRMED
+  AUTO_CLOSED
+  REJECTED
+  DUPLICATE
+  WITHDRAWN
+}
+
+enum EscalationReason {
+  ACK_BREACH
+  RESOLVE_BREACH
+  L2_WINDOW_BREACH
+  MANUAL
+  REOPEN
+}
+
+enum NotificationStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+}
+
+enum EmailTokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  passwordHash    String
+  name            String
+  role            Role      @default(STUDENT)
+  emailVerifiedAt DateTime? @db.Timestamptz(6)
+  active          Boolean   @default(true)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+
+  sessions           Session[]
+  emailTokens        EmailToken[]
+  residence          Residence?
+  wardenAssignments  WardenAssignment[]
+  staffAssignments   StaffAssignment[]   @relation("PrimaryOwner")
+  backupAssignments  StaffAssignment[]   @relation("BackupOwner")
+  complaintsReported Complaint[]         @relation("Reporter")
+  complaintsAssigned Complaint[]         @relation("Assignee")
+  complaintsAcked    Complaint[]         @relation("Acker")
+  following          ComplaintFollower[]
+  comments           Comment[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model EmailToken {
+  id        String         @id @default(cuid())
+  userId    String
+  type      EmailTokenType
+  tokenHash String         @unique
+  expiresAt DateTime       @db.Timestamptz(6)
+  usedAt    DateTime?      @db.Timestamptz(6)
+  createdAt DateTime       @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+}
+
+model RateLimit {
+  key         String   @id
+  count       Int
+  windowStart DateTime @db.Timestamptz(6)
+}
+
+model Hostel {
+  id   String @id @default(cuid())
+  name String @unique
+
+  roster            RosterEntry[]
+  residences        Residence[]
+  wardenAssignments WardenAssignment[]
+  staffAssignments  StaffAssignment[]
+  complaints        Complaint[]
+}
+
+model RosterEntry {
+  id         String   @id @default(cuid())
+  email      String   @unique
+  name       String
+  hostelId   String
+  room       String
+  importedAt DateTime @default(now()) @db.Timestamptz(6)
+
+  hostel Hostel @relation(fields: [hostelId], references: [id])
+}
+
+model Residence {
+  userId   String @id
+  hostelId String
+  room     String
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hostel Hostel @relation(fields: [hostelId], references: [id])
+}
+
+model WardenAssignment {
+  userId   String
+  hostelId String
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hostel Hostel @relation(fields: [hostelId], references: [id], onDelete: Cascade)
+
+  @@id([userId, hostelId])
+}
+
+model Category {
+  id              String   @id @default(cuid())
+  name            String   @unique
+  defaultSeverity Severity
+  isConfidential  Boolean  @default(false)
+  active          Boolean  @default(true)
+
+  staffAssignments StaffAssignment[]
+  slaPolicies      SlaPolicy[]
+  complaints       Complaint[]
+}
+
+model StaffAssignment {
+  id           String  @id @default(cuid())
+  hostelId     String
+  categoryId   String
+  userId       String
+  backupUserId String?
+
+  hostel     Hostel   @relation(fields: [hostelId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  user       User     @relation("PrimaryOwner", fields: [userId], references: [id])
+  backupUser User?    @relation("BackupOwner", fields: [backupUserId], references: [id])
+
+  @@unique([hostelId, categoryId])
+}
+
+model SlaPolicy {
+  id              String    @id @default(cuid())
+  severity        Severity
+  categoryId      String?
+  ackMinutes      Int
+  resolveMinutes  Int
+  clockMode       ClockMode
+  l2WindowMinutes Int
+  warnPercent     Int       @default(75)
+
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([severity, categoryId])
+}
+
+model WorkingCalendar {
+  id          Int   @id @default(1)
+  workingDays Int[] // ISO weekdays: 1 = Monday ... 7 = Sunday
+  startMinute Int   @default(540) // minutes after midnight IST (09:00)
+  endMinute   Int   @default(1080) // 18:00
+}
+
+model Holiday {
+  id   String   @id @default(cuid())
+  date DateTime @unique @db.Date
+  name String
+}
+
+model Complaint {
+  id                 String          @id @default(cuid())
+  ticketNo           String          @unique
+  reporterId         String
+  hostelId           String
+  room               String
+  categoryId         String
+  title              String
+  description        String
+  severity           Severity
+  isUrgentFlag       Boolean         @default(false)
+  status             ComplaintStatus @default(OPEN)
+  level              Int             @default(1)
+  assignedToId       String?
+  createdAt          DateTime        @default(now()) @db.Timestamptz(6)
+  ackAt              DateTime?       @db.Timestamptz(6)
+  ackById            String?
+  ackDueAt           DateTime        @db.Timestamptz(6)
+  resolveDueAt       DateTime        @db.Timestamptz(6)
+  nextEscalationAt   DateTime?       @db.Timestamptz(6)
+  warnAt             DateTime?       @db.Timestamptz(6)
+  warned             Boolean         @default(false)
+  pausedAt           DateTime?       @db.Timestamptz(6)
+  pausedTotalSeconds Int             @default(0)
+  resolvedAt         DateTime?       @db.Timestamptz(6)
+  resolvedNote       String?
+  closedAt           DateTime?       @db.Timestamptz(6)
+  closeReason        CloseReason?
+  reopenCount        Int             @default(0)
+  duplicateOfId      String?
+  breached           Boolean         @default(false)
+  createdFromIpHash  String?
+  updatedAt          DateTime        @updatedAt @db.Timestamptz(6)
+
+  reporter    User        @relation("Reporter", fields: [reporterId], references: [id])
+  assignedTo  User?       @relation("Assignee", fields: [assignedToId], references: [id])
+  ackBy       User?       @relation("Acker", fields: [ackById], references: [id])
+  hostel      Hostel      @relation(fields: [hostelId], references: [id])
+  category    Category    @relation(fields: [categoryId], references: [id])
+  duplicateOf Complaint?  @relation("Duplicates", fields: [duplicateOfId], references: [id])
+  duplicates  Complaint[] @relation("Duplicates")
+
+  followers     ComplaintFollower[]
+  comments      Comment[]
+  escalations   Escalation[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+
+  @@index([status, nextEscalationAt])
+  @@index([hostelId, status])
+  @@index([assignedToId, status])
+  @@index([reporterId])
+  @@index([categoryId, hostelId, status])
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "Complaint_title_trgm_idx")
+}
+
+model ComplaintFollower {
+  complaintId String
+  userId      String
+
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([complaintId, userId])
+}
+
+model Comment {
+  id          String   @id @default(cuid())
+  complaintId String
+  authorId    String
+  body        String
+  isInternal  Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id])
+
+  @@index([complaintId, createdAt])
+}
+
+model Escalation {
+  id          String           @id @default(cuid())
+  complaintId String
+  fromLevel   Int
+  toLevel     Int
+  reason      EscalationReason
+  createdAt   DateTime         @default(now()) @db.Timestamptz(6)
+
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id            String             @id @default(cuid())
+  userId        String
+  type          String
+  complaintId   String?
+  status        NotificationStatus @default(PENDING)
+  attempts      Int                @default(0)
+  nextAttemptAt DateTime           @default(now()) @db.Timestamptz(6)
+  leaseUntil    DateTime?          @db.Timestamptz(6)
+  createdAt     DateTime           @default(now()) @db.Timestamptz(6)
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  complaint Complaint? @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorId     String?
+  action      String
+  complaintId String?
+  detail      Json?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  actor     User?      @relation(fields: [actorId], references: [id])
+  complaint Complaint? @relation(fields: [complaintId], references: [id], onDelete: SetNull)
+}
