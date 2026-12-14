@@ -269,3 +269,20 @@ a:hover {
   margin: 0;
   padding-left: var(--space-3);
 }
+
+
+.mode-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.mode-option {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--text-md);
+}
+
+.mode-option input {
+  margin-right: var(--space-1);
+}
