@@ -258,3 +258,9 @@ a:hover {
 .status-overdue .status-dot {
   background: var(--error);
 }
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}

@@ -1,9 +1,12 @@
 import Header from "@/components/layout/Header.js";
+import { requirePageUser } from "@/lib/auth/pageGuards.js";
 
-export default function AppLayout({ children }) {
+export default async function AppLayout({ children }) {
+  const user = await requirePageUser();
+
   return (
     <>
-      <Header />
+      <Header user={user} />
       {children}
     </>
   );
