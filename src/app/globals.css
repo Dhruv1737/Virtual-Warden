@@ -286,3 +286,13 @@ a:hover {
 .mode-option input {
   margin-right: var(--space-1);
 }
+
+.btn-primary,
+.btn-primary:hover {
+  color: #ffffff;
+}
+
+.btn-secondary,
+.btn-secondary:hover {
+  color: var(--text);
+}
