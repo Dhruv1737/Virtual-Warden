@@ -21,7 +21,12 @@ export async function StudentHome({ user }) {
 
       <section className="card stack">
         <h2>Your complaints</h2>
-        <p className="muted">You have not reported anything yet.</p>
+                <p className="muted">You have not reported anything yet.</p>
+        <div>
+          <Link href="/report" className="btn btn-primary">
+            Report a problem
+          </Link>
+        </div>
       </section>
     </main>
   );

@@ -341,3 +341,33 @@ a:hover {
     grid-template-columns: 1fr;
   }
 }
+
+textarea.field-input {
+  min-height: 140px;
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.6;
+}
+
+.suggestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border-top: 1px solid var(--border);
+}
+
+.suggestion:first-child {
+  border-top: 0;
+}
+
+.checkbox-row {
+  display: flex;
+  gap: var(--space-1);
+  align-items: flex-start;
+}
+
+.checkbox-row input {
+  margin-top: 6px;
+}
