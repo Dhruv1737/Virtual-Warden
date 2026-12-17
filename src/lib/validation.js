@@ -36,3 +36,10 @@ export const staffAssignSchema = z.object({
   userId: idField.nullable(),
   backupUserId: idField.nullable(),
 });
+
+export const complaintSchema = z.object({
+  categoryId: idField,
+  title: z.string().trim().min(5).max(120),
+  description: z.string().trim().min(10).max(2000),
+  isUrgentFlag: z.boolean().default(false),
+});

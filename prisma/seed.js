@@ -22,7 +22,7 @@ const DAY = 24 * HOUR;
 const DEFAULT_POLICIES = [
   { severity: "CRITICAL", ackMinutes: 15, resolveMinutes: 4 * HOUR, clockMode: "CALENDAR", l2WindowMinutes: 2 * HOUR },
   { severity: "HIGH", ackMinutes: 2 * HOUR, resolveMinutes: 24 * HOUR, clockMode: "CALENDAR", l2WindowMinutes: 24 * HOUR },
-  { severity: "NORMAL", ackMinutes: 8 * HOUR, resolveMinutes: 3 * DAY, clockMode: "WORKING_HOURS", l2WindowMinutes: 48 * HOUR },
+  { severity: "NORMAL", ackMinutes: 8 * HOUR, resolveMinutes: 1620, clockMode: "WORKING_HOURS", l2WindowMinutes: 48 * HOUR },
   { severity: "LOW", ackMinutes: 24 * HOUR, resolveMinutes: 7 * DAY, clockMode: "WORKING_HOURS", l2WindowMinutes: 72 * HOUR },
 ];
 
