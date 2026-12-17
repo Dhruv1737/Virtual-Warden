@@ -23,6 +23,29 @@ export default async function AdminPage() {
           </Link>
         </div>
       </section>
+            <section className="card stack">
+        <h2>Staff and wardens</h2>
+        <p className="muted text-sm">
+          Create accounts for caretakers, wardens and the chief warden, and switch them off when
+          they leave.
+        </p>
+        <div>
+          <Link href="/admin/people" className="btn btn-primary">
+            Manage people
+          </Link>
+        </div>
+      </section>
+            <section className="card stack">
+        <h2>Assignments</h2>
+        <p className="muted text-sm">
+          Choose the warden for each hostel and the staff owner for each category.
+        </p>
+        <div>
+          <Link href="/admin/assignments" className="btn btn-primary">
+            Manage assignments
+          </Link>
+        </div>
+      </section>
     </main>
   );
 }

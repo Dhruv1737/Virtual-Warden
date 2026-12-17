@@ -5,3 +5,5 @@ export const BCRYPT_ROUNDS = 12;
 export const VERIFY_TOKEN_HOURS = 24;
 export const RESET_TOKEN_MINUTES = 30;
 export const MIN_PASSWORD_LENGTH = 8;
+
+export const INVITE_TOKEN_DAYS = 7;

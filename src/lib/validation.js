@@ -13,3 +13,26 @@ export const loginSchema = z.object({ email, password: z.string().min(1).max(72)
 export const emailOnlySchema = z.object({ email });
 export const tokenSchema = z.object({ token });
 export const resetSchema = z.object({ token, password: newPassword });
+
+export const createUserSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  email,
+  role: z.enum(["STAFF", "WARDEN", "CHIEF_WARDEN"]),
+});
+
+export const setActiveSchema = z.object({ active: z.boolean() });
+
+const idField = z.string().min(1).max(64);
+
+export const wardenAssignSchema = z.object({
+  userId: idField,
+  hostelId: idField,
+  assigned: z.boolean(),
+});
+
+export const staffAssignSchema = z.object({
+  hostelId: idField,
+  categoryId: idField,
+  userId: idField.nullable(),
+  backupUserId: idField.nullable(),
+});

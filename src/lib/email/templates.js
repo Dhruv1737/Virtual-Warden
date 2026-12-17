@@ -18,3 +18,10 @@ export function resetEmail(url) {
     text: `Open this link to choose a new password:\n\n${url}\n\nThe link works once and expires in 30 minutes. If you did not ask for this, ignore this email and your password stays the same.`,
   };
 }
+
+export function inviteEmail({ name, role, url }) {
+  return {
+    subject: "Your Virtual Warden account",
+    text: `Hello ${name},\n\nAn account was created for you on Virtual Warden as ${role}.\n\nOpen this link to set your password:\n\n${url}\n\nThe link works once and expires in 7 days. If you were not expecting this, ignore this email.`,
+  };
+}
