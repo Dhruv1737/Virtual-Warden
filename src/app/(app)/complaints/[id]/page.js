@@ -4,16 +4,23 @@ import { db } from "@/lib/db.js";
 import { requirePageUser } from "@/lib/auth/pageGuards.js";
 import { complaintScope } from "@/lib/complaintAccess.js";
 import { CLOSE_REASON_LABELS, LEVEL_LABELS } from "@/lib/labels.js";
+import { roleLabel } from "@/lib/roles.js";
 import { SEVERITY_LABELS } from "@/lib/severity.js";
 import { buildTimeline } from "@/lib/timeline.js";
 import { formatDateTime } from "@/lib/dates.js";
+import { systemClock } from "@/lib/clock.js";
 import StatusDot from "@/components/ui/StatusDot.js";
+import CommentForm from "@/components/CommentForm.js";
+import WithdrawButton from "@/components/WithdrawButton.js";
 
 export const metadata = { title: "Complaint" };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export default async function ComplaintPage({ params }) {
   const user = await requirePageUser();
   const { id } = await params;
+  const isStudent = user.role === "STUDENT";
 
   // The visibility rules run inside the query. If it is not visible, it is a 404.
   const scope = await complaintScope(user);
@@ -32,9 +39,7 @@ export default async function ComplaintPage({ params }) {
       ackAt: true,
       ackDueAt: true,
       resolveDueAt: true,
-      resolvedAt: true,
       resolvedNote: true,
-      closedAt: true,
       closeReason: true,
       reporterId: true,
       hostel: { select: { name: true } },
@@ -50,22 +55,55 @@ export default async function ComplaintPage({ params }) {
         orderBy: { createdAt: "asc" },
         select: { id: true, action: true, createdAt: true },
       },
+      comments: {
+        // Students never receive internal notes. The filter is part of the query.
+        where: isStudent ? { isInternal: false } : {},
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          body: true,
+          isInternal: true,
+          createdAt: true,
+          author: { select: { id: true, name: true, role: true } },
+        },
+      },
     },
   });
   if (!complaint) notFound();
 
   const isReporter = complaint.reporterId === user.id;
-  const isStudent = user.role === "STUDENT";
   const isSeniorWarden = user.role === "WARDEN" || user.role === "CHIEF_WARDEN";
   const showDescription = isReporter || !isStudent;
   const showReporter =
     isSeniorWarden || (user.role === "STAFF" && !complaint.category.isConfidential);
+  const isClosed = complaint.status === "CLOSED";
+
+  const now = systemClock.now();
+  const filedRecently = now.getTime() - complaint.createdAt.getTime() < DAY_MS;
+  const canWithdraw =
+    isReporter &&
+    (complaint.status === "OPEN" || (complaint.status === "ACKNOWLEDGED" && filedRecently));
+  const canComment = !isClosed && (isReporter || !isStudent);
+
+  // A follower can read the status but not the conversation.
+  const visibleComments = showDescription
+    ? complaint.comments.map((comment) => ({
+        id: comment.id,
+        body: comment.body,
+        isInternal: comment.isInternal,
+        createdAt: comment.createdAt,
+        authorLabel:
+          comment.author.id === user.id
+            ? "You"
+            : `${comment.author.name} (${roleLabel(comment.author.role)})`,
+      }))
+    : [];
 
   const timeline = buildTimeline({
     auditLogs: complaint.auditLogs,
     escalations: complaint.escalations,
+    comments: visibleComments,
   });
-  const isClosed = complaint.status === "CLOSED";
 
   return (
     <main className="container container-form stack">
@@ -73,15 +111,18 @@ export default async function ComplaintPage({ params }) {
         <Link href="/">← Home</Link>
       </p>
 
-      <div>
-        <p className="text-sm muted">{complaint.ticketNo}</p>
-        <h1>{complaint.title}</h1>
-        <p>
-          <StatusDot status={complaint.status} />
-          {isClosed && complaint.closeReason
-            ? ` · ${CLOSE_REASON_LABELS[complaint.closeReason]}`
-            : ""}
-        </p>
+      <div className="stack">
+        <div>
+          <p className="text-sm muted">{complaint.ticketNo}</p>
+          <h1>{complaint.title}</h1>
+          <p>
+            <StatusDot status={complaint.status} />
+            {isClosed && complaint.closeReason
+              ? ` · ${CLOSE_REASON_LABELS[complaint.closeReason]}`
+              : ""}
+          </p>
+        </div>
+        {canWithdraw ? <WithdrawButton complaintId={complaint.id} /> : null}
       </div>
 
       {showDescription ? (
@@ -106,7 +147,7 @@ export default async function ComplaintPage({ params }) {
           <dt>Hostel</dt>
           <dd>{complaint.hostel.name}</dd>
 
-          {isReporter || !isStudent ? (
+          {showDescription ? (
             <>
               <dt>Room</dt>
               <dd>{complaint.room}</dd>
@@ -163,7 +204,7 @@ export default async function ComplaintPage({ params }) {
       </section>
 
       <section className="card stack">
-        <h2>Timeline</h2>
+        <h2>Updates and messages</h2>
         {timeline.length === 0 ? (
           <p className="muted text-sm">Nothing has happened yet.</p>
         ) : (
@@ -171,11 +212,23 @@ export default async function ComplaintPage({ params }) {
             {timeline.map((event) => (
               <li key={event.key}>
                 <span className="muted text-sm">{formatDateTime(event.at)}</span>
-                <span>{event.text}</span>
+                <div>
+                  <div>
+                    {event.text}
+                    {event.isInternal ? (
+                      <span className="muted text-sm"> · internal note, hidden from the student</span>
+                    ) : null}
+                  </div>
+                  {event.body ? <p className="plain-text">{event.body}</p> : null}
+                </div>
               </li>
             ))}
           </ol>
         )}
+
+        {canComment ? (
+          <CommentForm complaintId={complaint.id} canWriteInternal={!isStudent} />
+        ) : null}
       </section>
     </main>
   );

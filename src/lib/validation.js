@@ -43,3 +43,8 @@ export const complaintSchema = z.object({
   description: z.string().trim().min(10).max(2000),
   isUrgentFlag: z.boolean().default(false),
 });
+
+export const commentSchema = z.object({
+  body: z.string().trim().min(1).max(1000),
+  isInternal: z.boolean().default(false),
+});
