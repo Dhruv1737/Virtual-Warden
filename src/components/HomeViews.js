@@ -1,10 +1,60 @@
 import Link from "next/link";
 import { db } from "@/lib/db.js";
+import ComplaintList from "@/components/ComplaintList.js";
+import { ACTIVE_STATUSES, complaintScope } from "@/lib/complaintAccess.js";
+import { SEVERITY_LABELS } from "@/lib/severity.js";
+
+const LIST_LIMIT = 50;
+
+// Active complaints this user may see, nearest deadline first.
+async function loadQueue(user) {
+  const scope = await complaintScope(user);
+  const rows = await db.complaint.findMany({
+    where: { AND: [scope, { status: { in: ACTIVE_STATUSES } }] },
+    orderBy: { resolveDueAt: "asc" },
+    take: LIST_LIMIT,
+    select: {
+      id: true,
+      ticketNo: true,
+      title: true,
+      status: true,
+      createdAt: true,
+      severity: true,
+      hostel: { select: { name: true } },
+      category: { select: { name: true } },
+    },
+  });
+  return rows.map((row) => ({
+    ...row,
+    meta: `${row.hostel.name} · ${row.category.name} · ${SEVERITY_LABELS[row.severity]}`,
+  }));
+}
 
 export async function StudentHome({ user }) {
-  const hostel = user.hostelId
-    ? await db.hostel.findUnique({ where: { id: user.hostelId }, select: { name: true } })
-    : null;
+  const scope = await complaintScope(user);
+  const [hostel, rows] = await Promise.all([
+    user.hostelId
+      ? db.hostel.findUnique({ where: { id: user.hostelId }, select: { name: true } })
+      : null,
+    db.complaint.findMany({
+      where: scope,
+      orderBy: { createdAt: "desc" },
+      take: LIST_LIMIT,
+      select: {
+        id: true,
+        ticketNo: true,
+        title: true,
+        status: true,
+        createdAt: true,
+        reporterId: true,
+        category: { select: { name: true } },
+      },
+    }),
+  ]);
+  const complaints = rows.map((row) => ({
+    ...row,
+    meta: row.reporterId === user.id ? row.category.name : "You are following this",
+  }));
 
   return (
     <main className="container container-form stack">
@@ -21,7 +71,7 @@ export async function StudentHome({ user }) {
 
       <section className="card stack">
         <h2>Your complaints</h2>
-                <p className="muted">You have not reported anything yet.</p>
+        <ComplaintList complaints={complaints} emptyText="You have not reported anything yet." />
         <div>
           <Link href="/report" className="btn btn-primary">
             Report a problem
@@ -33,15 +83,18 @@ export async function StudentHome({ user }) {
 }
 
 export async function StaffHome({ user }) {
-  const links = await db.staffAssignment.findMany({
-    where: { OR: [{ userId: user.id }, { backupUserId: user.id }] },
-    orderBy: [{ hostel: { name: "asc" } }, { category: { name: "asc" } }],
-    select: {
-      userId: true,
-      hostel: { select: { name: true } },
-      category: { select: { name: true } },
-    },
-  });
+  const [queue, links] = await Promise.all([
+    loadQueue(user),
+    db.staffAssignment.findMany({
+      where: { OR: [{ userId: user.id }, { backupUserId: user.id }] },
+      orderBy: [{ hostel: { name: "asc" } }, { category: { name: "asc" } }],
+      select: {
+        userId: true,
+        hostel: { select: { name: true } },
+        category: { select: { name: true } },
+      },
+    }),
+  ]);
   const owned = links.filter((link) => link.userId === user.id);
   const backup = links.filter((link) => link.userId !== user.id);
 
@@ -50,8 +103,8 @@ export async function StaffHome({ user }) {
       <h1>Hello, {user.name}</h1>
 
       <section className="card stack">
-        <h2>Complaints assigned to you</h2>
-        <p className="muted">Nothing is waiting for you.</p>
+        <h2>Open complaints for you</h2>
+        <ComplaintList complaints={queue} emptyText="Nothing is waiting for you." />
       </section>
 
       <section className="card stack">
@@ -85,19 +138,22 @@ export async function StaffHome({ user }) {
 }
 
 export async function WardenHome({ user }) {
-  const hostels = await db.hostel.findMany({
-    where: { id: { in: user.wardenHostelIds } },
-    orderBy: { name: "asc" },
-    select: { name: true },
-  });
+  const [queue, hostels] = await Promise.all([
+    loadQueue(user),
+    db.hostel.findMany({
+      where: { id: { in: user.wardenHostelIds } },
+      orderBy: { name: "asc" },
+      select: { name: true },
+    }),
+  ]);
 
   return (
     <main className="container container-form stack">
       <h1>Hello, {user.name}</h1>
 
       <section className="card stack">
-        <h2>Needs your attention</h2>
-        <p className="muted">Nothing is waiting for you.</p>
+        <h2>Open complaints in your hostels</h2>
+        <ComplaintList complaints={queue} emptyText="Nothing is waiting for you." />
       </section>
 
       <section className="card stack">
@@ -117,21 +173,24 @@ export async function WardenHome({ user }) {
 }
 
 export async function ChiefWardenHome({ user }) {
-  const hostels = await db.hostel.findMany({
-    orderBy: { name: "asc" },
-    select: {
-      name: true,
-      wardenAssignments: { select: { user: { select: { name: true } } } },
-    },
-  });
+  const [queue, hostels] = await Promise.all([
+    loadQueue(user),
+    db.hostel.findMany({
+      orderBy: { name: "asc" },
+      select: {
+        name: true,
+        wardenAssignments: { select: { user: { select: { name: true } } } },
+      },
+    }),
+  ]);
 
   return (
     <main className="container container-form stack">
       <h1>Hello, {user.name}</h1>
 
       <section className="card stack">
-        <h2>Escalated to you</h2>
-        <p className="muted">Nothing is waiting for you.</p>
+        <h2>Open complaints in all hostels</h2>
+        <ComplaintList complaints={queue} emptyText="Nothing is waiting for you." />
       </section>
 
       <section className="card stack">
